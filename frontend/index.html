@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveX | The Zenith Rental Experience</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<nav>
+    <a href="/" class="logo">Drive<span>X</span></a>
+    <div id="nav-right"></div>
+</nav>
+
+<section class="hero">
+    <h1>Premium <span>Car Rentals</span></h1>
+    <p>High-quality luxury cars for your next journey. Experience comfort and performance with our simple booking process.</p>
+    <div style="margin-top: 3rem;">
+        <a href="#fleet" class="btn btn-primary">Browse Car Fleet</a>
+    </div>
+</section>
+
+<div class="search-main" id="fleet">
+    <div style="display: flex; gap: 1.5rem; width: 100%;">
+        <input type="text" id="searchInput" placeholder="Search by Brand or Model..." class="large-search" oninput="loadCars()">
+        <button class="btn btn-outline" id="filterToggleBtn" onclick="toggleFilters()" style="min-width: 160px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+            Filters
+        </button>
+    </div>
+    
+    <div class="search-filters" id="filterOptions" style="display: none;">
+        <div style="display: flex; gap: 1rem; flex: 1.5; min-width: 250px; flex-wrap: wrap;">
+            <input type="number" id="minPrice" placeholder="Min Price (₹)" min="0" style="flex: 1; min-width: 110px;">
+            <input type="number" id="maxPrice" placeholder="Max Price (₹)" min="0" style="flex: 1; min-width: 110px;">
+        </div>
+        <select id="statusFilter" style="flex: 1;">
+            <option value="">Status: All</option>
+            <option value="Available">Available</option>
+            <option value="Rented">Reserved</option>
+        </select>
+        <select id="categoryFilter" style="flex: 1;">
+            <option value="">Category: All</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadCars()" style="min-width: 180px;">Apply Filters</button>
+    </div>
+</div>
+
+<div class="container">
+    <div class="car-grid" id="carGrid"></div>
+</div>
+
+<div class="modal" id="bookingModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('bookingModal')">&times;</span>
+        <h2 style="margin-bottom: 0.5rem; color: var(--gold);">Book <span id="bookCarName"></span></h2>
+        <p style="margin-bottom: 3rem; color: var(--text-muted); font-size: 0.85rem;">Select your pickup and return dates below.</p>
+        
+        <div class="form-group">
+            <label>Pickup Date</label>
+            <input type="date" id="pickupDate" required>
+        </div>
+        <div class="form-group">
+            <label>Return Date</label>
+            <input type="date" id="returnDate" required>
+        </div>
+        
+        <button class="btn btn-primary" style="width: 100%; margin-top: 2rem;" onclick="confirmBooking()">Confirm Booking</button>
+    </div>
+</div>
+
+<div class="modal" id="reviewsModal">
+    <div class="modal-content review-layout">
+        <span class="close-btn" onclick="closeModal('reviewsModal')" style="z-index: 10;">&times;</span>
+        <div class="review-left">
+            <img id="reviewImg" src="" alt="Car Image">
+            <h2 id="reviewCarName" style="color: var(--gold); margin: 1rem 0 0.5rem; font-size: 2.2rem;"></h2>
+            <div id="reviewCarRating" style="color: #FFA500; font-size: 1.5rem; letter-spacing: 2px;"></div>
+            <div id="reviewCarRatingText" style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 1px;"></div>
+        </div>
+        <div class="review-right">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main); font-family: Playfair Display; text-transform: uppercase; letter-spacing: 1px; font-size: 1rem;">Customer Impressions</h3>
+            <div id="reviewsList" class="reviews-scroll-container">
+                <!-- Reviews injected here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/js/main.js"></script>
+<script>
+    let currentCarId = null;
+
+    function toggleFilters() {
+        const filters = document.getElementById('filterOptions');
+        const btn = document.getElementById('filterToggleBtn');
+        if (filters.style.display === 'none') {
+            filters.style.display = 'flex';
+            btn.style.backgroundColor = 'var(--gold)';
+            btn.style.color = '#000';
+        } else {
+            filters.style.display = 'none';
+            btn.style.backgroundColor = 'transparent';
+            btn.style.color = 'var(--gold)';
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        updateNavbar();
+        loadCategories();
+        loadCars();
+        
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('pickupDate').setAttribute('min', today);
+        document.getElementById('returnDate').setAttribute('min', today);
+    });
+
+    async function loadCategories() {
+        try {
+            const categories = await apiCall('/api/categories');
+            const filter = document.getElementById('categoryFilter');
+            categories.forEach(cat => {
+                filter.innerHTML += `<option value="${cat.category_id}">${cat.category_name}</option>`;
+            });
+        } catch (error) { console.error(error); }
+    }
+
+    async function loadCars() {
+        const search = document.getElementById('searchInput').value;
+        const minPrice = document.getElementById('minPrice').value;
+        const maxPrice = document.getElementById('maxPrice').value;
+        const status = document.getElementById('statusFilter').value;
+        const category_id = document.getElementById('categoryFilter').value;
+        
+        const params = new URLSearchParams();
+        if (search) params.append('search', search);
+        if (minPrice) params.append('minPrice', minPrice);
+        if (maxPrice) params.append('maxPrice', maxPrice);
+        if (status) params.append('status', status);
+        if (category_id) params.append('category_id', category_id);
+
+        try {
+            const cars = await apiCall(`/api/cars?${params.toString()}`);
+            const grid = document.getElementById('carGrid');
+            grid.innerHTML = '';
+
+            if (cars.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 8rem; font-size: 1.2rem; font-family: Playfair Display;">Collection currently silent. Adjust your filters.</p>';
+                return;
+            }
+
+            cars.forEach(car => {
+                const isAvailable = car.car_status === 'Available';
+                const statusLabel = isAvailable ? 'Available' : 'Reserved';
+                const statusClass = isAvailable ? 'status-available' : 'status-rented';
+                
+                grid.innerHTML += `
+                    <div class="card">
+                        <div class="card-img-wrapper" onclick="openBookingModal(${car.car_id}, '${car.model}')" style="cursor: pointer;">
+                            <img src="${car.image_url}" alt="${car.model}" onerror="this.src='https://via.placeholder.com/600x400?text=Premium+Identity'">
+                        </div>
+                        <div class="card-body">
+                            <div class="card-brand" style="display: flex; justify-content: space-between;">
+                                <span>${car.brand}</span>
+                                <span style="color: var(--gold);">${car.category_name || 'Class'}</span>
+                            </div>
+                            <h3 class="card-title">
+                                ${car.model}
+                                <span class="status-badge ${statusClass}">${statusLabel}</span>
+                            </h3>
+                            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.8; min-height: 3rem;">${car.description || 'Precision engineering meets unparalleled luxury design. Experience the pinnacle of movement.'}</p>
+                            
+                            <div style="margin-bottom: 1rem;">
+                                <a href="javascript:void(0)" onclick="openReviewsModal(${car.car_id}, '${car.model}', '${car.image_url}')" style="color: var(--gold); font-size: 0.8rem; text-decoration: underline;">View Reviews</a>
+                            </div>
+
+                            <div class="card-price">₹${car.price_per_day} <span>/ 24H</span></div>
+                            
+                            ${isAvailable ? 
+                                `<button class="btn btn-outline" style="width: 100%" onclick="openBookingModal(${car.car_id}, '${car.model}')">Request Reservation</button>` : 
+                                `<button class="btn btn-outline" style="width: 100%; border-color: var(--text-muted); color: var(--text-muted); cursor: not-allowed;" disabled>Reserved</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+        } catch (error) { 
+            showToast(error.message, true);
+        }
+    }
+
+    async function openReviewsModal(carId, carName, carImage) {
+        document.getElementById('reviewCarName').textContent = carName;
+        document.getElementById('reviewImg').src = carImage || 'https://via.placeholder.com/600x400?text=Premium+Identity';
+        const list = document.getElementById('reviewsList');
+        const ratingStars = document.getElementById('reviewCarRating');
+        const ratingText = document.getElementById('reviewCarRatingText');
+        list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding: 2rem;">Loading verified reviews...</p>';
+        ratingStars.innerHTML = '';
+        ratingText.textContent = 'Calculating...';
+        document.getElementById('reviewsModal').style.display = 'flex';
+        
+        try {
+            const reviews = await apiCall(`/api/cars/${carId}/reviews`);
+            list.innerHTML = '';
+            if (reviews.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding: 2rem;">No reviews yet for this vehicle. Be the first to leave a lasting impression.</p>';
+                ratingText.textContent = 'No ratings yet';
+            } else {
+                let total = 0;
+                reviews.forEach(r => {
+                    total += r.rating;
+                    const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+                    list.innerHTML += `
+                        <div style="background:var(--bg); padding:1.5rem; margin-bottom:1rem; border-left: 2px solid var(--gold);">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                                <strong style="color:var(--text-main); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px;">${r.customer_name}</strong>
+                                <span style="color:var(--text-muted); font-size:0.75rem;">${new Date(r.review_date).toLocaleDateString()}</span>
+                            </div>
+                            <div style="color:#FFA500; margin-bottom:1rem; font-size:0.9rem; letter-spacing: 2px;">${stars}</div>
+                            <p style="color:var(--text-muted); font-size:0.95rem; line-height: 1.6; font-style: italic;">"${r.comment || 'An unparalleled experience.'}"</p>
+                        </div>
+                    `;
+                });
+                const avg = (total / reviews.length).toFixed(1);
+                ratingStars.innerHTML = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
+                ratingText.textContent = `${avg} / 5.0 based on ${reviews.length} review${reviews.length > 1 ? 's' : ''}`;
+            }
+        } catch (error) {
+            list.innerHTML = `<p style="text-align:center; color:var(--danger); padding: 2rem;">${error.message}</p>`;
+        }
+    }
+
+    function openBookingModal(carId, carName) {
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/login.html'; return; }
+        
+        currentCarId = carId;
+        document.getElementById('bookCarName').textContent = carName;
+        document.getElementById('bookingModal').style.display = 'flex';
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    async function confirmBooking() {
+        const pickupDate = document.getElementById('pickupDate').value;
+        const returnDate = document.getElementById('returnDate').value;
+
+        if (!pickupDate || !returnDate) { 
+            showToast('Please specify your itinerary.', true); 
+            return; 
+        }
+
+        try {
+            const res = await apiCall('/api/rentals', 'POST', {
+                car_id: currentCarId,
+                start_date: pickupDate,
+                end_date: returnDate
+            });
+            showToast(`Reservation Confirmed. Rate: ₹${res.total_amount}`);
+            closeModal('bookingModal');
+            loadCars();
+        } catch (error) { 
+            showToast(error.message, true); 
+        }
+    }
+</script>
+</body>
+</html>

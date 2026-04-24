@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveX | Personal Portfolio</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dashboard-container { max-width: 1200px; margin: 4rem auto; padding: 0 5%; }
+        .tabs { border-bottom: 1px solid var(--border); margin-bottom: 4rem; display: flex; gap: 3rem; }
+        .tab-btn { background: none; border: none; padding: 1rem 0; font-weight: 700; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
+        .tab-btn.active { color: var(--gold); border-bottom: 2px solid var(--gold); }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a href="/" class="logo">Drive<span>X</span></a>
+    <div id="nav-right"></div>
+</nav>
+
+<div class="dashboard-container">
+    <div class="dashboard-header" style="margin-bottom: 4rem;">
+        <h2 style="font-size: 3rem;">My Account</h2>
+    </div>
+
+    <div class="tabs">
+        <button id="btn-rentals" class="tab-btn active" onclick="switchPort('rentals')">My Bookings</button>
+        <button id="btn-profile" class="tab-btn" onclick="switchPort('profile')">Edit Profile</button>
+    </div>
+
+    <!-- Rentals Section -->
+    <div id="sec-rentals">
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Booking ID</th>
+                        <th>Car</th>
+                        <th>Dates</th>
+                        <th>Total Price</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="rentalsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Profile Section -->
+    <div id="sec-profile" style="display: none;">
+        <div class="form-container" style="margin: 0; max-width: 600px; padding: 4rem; border-color: var(--border);">
+            <h3 style="margin-bottom: 2rem; color: var(--gold); font-family: Playfair Display;">Profile Security</h3>
+            <form id="profileForm" onsubmit="saveProfile(event)">
+                <div class="form-group"><label>Assigned Name</label><input type="text" id="profName" required></div>
+                <div class="form-group"><label>Phone Protocol</label><input type="tel" id="profPhone" required></div>
+                <div class="form-group"><label>Driving License</label><input type="text" id="profLicense" required></div>
+                <div class="form-group"><label>Rotate Security Key</label><input type="password" id="profPassword" placeholder="New Secret Password"></div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Synchronize Identity</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="addReviewModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('addReviewModal')">&times;</span>
+        <h2 style="margin-bottom: 0.5rem; color: var(--gold);">Review <span id="reviewTargetCar"></span></h2>
+        
+        <div class="form-group" style="margin-top: 1rem;">
+            <label>Rating (1 to 5)</label>
+            <input type="number" id="reviewRating" min="1" max="5" value="5" required>
+        </div>
+        <div class="form-group">
+            <label>Comment</label>
+            <textarea id="reviewComment" rows="4" style="width: 100%; border-color: var(--border); background: var(--bg); color: var(--text-main); font-family: inherit; padding: 0.5rem;"></textarea>
+        </div>
+        
+        <button class="btn btn-primary" style="width: 100%; margin-top: 1rem;" onclick="submitReview()">Submit Review</button>
+    </div>
+</div>
+
+<script src="/js/main.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const user = checkAuth();
+        if (user && user.role !== 'customer') window.location.href = '/';
+        updateNavbar();
+        if (user) {
+            document.getElementById('profName').value = user.name || '';
+            document.getElementById('profPhone').value = user.phone_no || '';
+            document.getElementById('profLicense').value = user.license_no || '';
+        }
+        loadMyRentals();
+    });
+
+    function switchPort(tab) {
+        document.getElementById('sec-rentals').style.display = tab === 'rentals' ? 'block' : 'none';
+        document.getElementById('sec-profile').style.display = tab === 'profile' ? 'block' : 'none';
+        document.getElementById('btn-rentals').classList.toggle('active', tab === 'rentals');
+        document.getElementById('btn-profile').classList.toggle('active', tab === 'profile');
+    }
+
+    async function loadMyRentals() {
+        try {
+            const rentals = await apiCall('/api/rentals/my');
+            const tbody = document.getElementById('rentalsTableBody');
+            tbody.innerHTML = '';
+            if (rentals.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 8rem; font-family: Playfair Display;">Portfolio currently empty. Excellence awaits your reservation.</td></tr>';
+                return;
+            }
+            rentals.forEach(b => {
+                const bDateStr = new Date(b.start_date).toLocaleDateString();
+                const rDateStr = new Date(b.end_date).toLocaleDateString();
+                let sColor = 'var(--gold)'; 
+                if (b.status === 'Cancelled') sColor = 'var(--danger)';
+                if (b.status === 'Completed') sColor = '#00D1FF';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>#REF-${b.rental_id}</td>
+                        <td style="display: flex; align-items: center; gap: 1.5rem;">
+                            <img src="${b.image_url}" style="width: 90px; height: 60px; object-fit: cover; border: 1px solid var(--border);">
+                            <div>
+                                <div style="font-weight: 700; color: var(--text-main); font-family: Playfair Display;">${b.model}</div>
+                                <div style="font-size: 0.7rem; color: var(--gold); text-transform: uppercase;">${b.brand}</div>
+                            </div>
+                        </td>
+                        <td><div style="font-size: 0.85rem; font-weight: 500;">${bDateStr} — ${rDateStr}</div></td>
+                        <td style="font-weight: 700; font-family: Playfair Display; font-size: 1.2rem;">₹${b.total_amount}</td>
+                        <td><span class="status-badge" style="border-color: ${sColor}; color: ${sColor};">${b.status}</span></td>
+                        <td>
+                            ${b.status === 'Confirmed' ? `<button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.65rem; border-color: var(--danger); color: var(--danger);" onclick="cancelRental(${b.rental_id})">Terminate</button>` : 
+                              (b.status === 'Completed' ? `<button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.65rem;" onclick="openAddReviewModal(${b.rental_id}, '${b.model}')">Leave Review</button>` : '---')}
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch (error) { showToast(error.message, true); }
+    }
+
+    async function cancelRental(id) {
+        console.log("Terminate clicked for id:", id);
+        try {
+            await apiCall(`/api/rentals/${id}/cancel`, 'POST');
+            showToast("Reservation Terminated Successfully.");
+            loadMyRentals();
+        } catch(e) {
+            console.error("Cancel Error:", e);
+            showToast(e.message, true); 
+        }
+    }
+
+    let currentReviewRentalId = null;
+
+    function openAddReviewModal(rentalId, modelName) {
+        currentReviewRentalId = rentalId;
+        document.getElementById('reviewTargetCar').textContent = modelName;
+        document.getElementById('addReviewModal').style.display = 'flex';
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    async function submitReview() {
+        const rating = parseInt(document.getElementById('reviewRating').value);
+        const comment = document.getElementById('reviewComment').value;
+        if (!rating || rating < 1 || rating > 5) return showToast('Invalid rating (1-5)', true);
+        
+        try {
+            await apiCall('/api/reviews', 'POST', { rental_id: currentReviewRentalId, rating, comment });
+            showToast('Review submitted successfully!');
+            closeModal('addReviewModal');
+        } catch(err) { showToast(err.message, true); }
+    }
+
+    async function saveProfile(e) {
+        e.preventDefault();
+        const body = {
+            name: document.getElementById('profName').value,
+            phone_no: document.getElementById('profPhone').value,
+            license_no: document.getElementById('profLicense').value,
+            password: document.getElementById('profPassword').value
+        };
+        try {
+            const res = await apiCall('/api/auth/profile', 'PUT', body);
+            showToast(res.message);
+            if (res.requiresRelogin) setTimeout(() => logout(), 2000);
+        } catch(err) { showToast(err.message, true); }
+    }
+</script>
+
+</body>
+</html>

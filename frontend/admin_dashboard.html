@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveX | Admin Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dashboard-container { max-width: 1400px; margin: 0 auto; padding: 3rem 5%; }
+        .tabs { border-bottom: 2px solid var(--border); margin-bottom: 3rem; display: flex; gap: 3rem; }
+        .tab-btn { background: none; border: none; padding: 1rem 0; font-weight: 700; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
+        .tab-btn.active { color: var(--gold); border-bottom: 2px solid var(--gold); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* ── Overview Stat Cards ── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            padding: 2rem 2rem 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: var(--shadow); }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 4px;
+            background: var(--gold);
+        }
+        .stat-card .icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+        .stat-card h3 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+        .stat-card .value {
+            font-size: 2.4rem;
+            font-weight: 700;
+            color: var(--gold);
+            font-family: 'Playfair Display', serif;
+        }
+        .recent-section { background: var(--card-bg); border: 1px solid var(--border); padding: 2.5rem; }
+        .recent-section h3 { font-size: 1.2rem; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); color: var(--text-main); }
+
+        /* Dashboard Header */
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .dashboard-header h2 { font-size: 2rem; }
+
+        /* Modal close button */
+        .close-btn { float: right; font-size: 2rem; cursor: pointer; color: var(--text-muted); line-height: 1; background: none; border: none; }
+        .close-btn:hover { color: var(--gold); }
+    </style>
+</head>
+<body>
+
+<nav>
+    <a href="/" class="logo">Drive<span>X</span></a>
+    <div id="nav-right"></div>
+</nav>
+
+<div class="dashboard-container">
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchAdminTab('overview', this)">Overview</button>
+        <button class="tab-btn" onclick="switchAdminTab('cars', this)">Manage Cars</button>
+        <button class="tab-btn" onclick="switchAdminTab('rentals', this)">Rentals</button>
+        <button class="tab-btn" onclick="switchAdminTab('customers', this)">Customers</button>
+    </div>
+
+    <!-- ════════════════ OVERVIEW TAB ════════════════ -->
+    <div id="overview" class="tab-content active">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="icon">🚗</span>
+                <h3>Total Cars</h3>
+                <div class="value" id="statCars">–</div>
+            </div>
+            <div class="stat-card">
+                <span class="icon">📋</span>
+                <h3>Active Bookings</h3>
+                <div class="value" id="statBookings">–</div>
+            </div>
+            <div class="stat-card">
+                <span class="icon">💰</span>
+                <h3>Total Revenue</h3>
+                <div class="value" id="statRevenue">₹–</div>
+            </div>
+            <div class="stat-card">
+                <span class="icon">👥</span>
+                <h3>Customers</h3>
+                <div class="value" id="statCustomers">–</div>
+            </div>
+        </div>
+
+        <!-- Recent Rentals Quick View -->
+        <div class="recent-section">
+            <h3>⚡ Recent Bookings</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Customer</th>
+                        <th>Car</th>
+                        <th>Pickup Date</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="recentRentalsBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ════════════════ MANAGE CARS TAB ════════════════ -->
+    <div id="cars" class="tab-content">
+        <div class="dashboard-header">
+            <h2>Car Fleet</h2>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-outline" onclick="openBulkAddModal()">+ Bulk Import (JSON)</button>
+                <button class="btn btn-primary" onclick="openCarModal()">+ Add Single Car</button>
+            </div>
+        </div>
+        <div style="overflow-x: auto; margin-bottom: 8rem;">
+            <table>
+                <thead>
+                    <tr>
+                        <th><input type="checkbox" id="selectAllCars" onclick="toggleSelectAll()"></th>
+                        <th>ID</th>
+                        <th>Car</th>
+                        <th>Description</th>
+                        <th>Rate / Day</th>
+                        <th>Status</th>
+                        <th>Edit</th>
+                    </tr>
+                </thead>
+                <tbody id="carsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ════════════════ RENTALS TAB ════════════════ -->
+    <div id="rentals" class="tab-content">
+        <div class="dashboard-header">
+            <h2>All Rentals</h2>
+        </div>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Customer</th>
+                        <th>Car</th>
+                        <th>Pickup → Return</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="rentalsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ════════════════ CUSTOMERS TAB ════════════════ -->
+    <div id="customers" class="tab-content">
+        <div class="dashboard-header">
+            <h2>Registered Customers</h2>
+        </div>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone / License</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="customersTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Bulk Delete Bar -->
+<div class="bulk-actions" id="bulkActionBar">
+    <span style="font-weight:700; font-size:0.85rem;">
+        <span id="selectedCount" style="color:var(--gold); font-size:1.4rem;">0</span> cars selected
+    </span>
+    <div style="display:flex; gap:1rem;">
+        <button class="btn btn-primary" style="background:var(--danger); color:#fff;" onclick="bulkDeleteCars()">🗑 Delete Selected</button>
+        <button class="btn btn-outline" onclick="clearSelection()">Cancel</button>
+    </div>
+</div>
+
+<!-- ════════ ADD / EDIT CAR MODAL ════════ -->
+<div class="modal" id="carModal" style="display:none; position:fixed; inset:0; z-index:500; justify-content:center; align-items:center; background:rgba(0,0,0,0.7); backdrop-filter:blur(8px);">
+    <div class="modal-content" style="width:100%; max-width:580px; max-height:90vh; overflow-y:auto; padding:3rem; background:var(--card-bg); border:1px solid var(--gold);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+            <h2 id="carModalTitle" style="color:var(--gold);">Add Car</h2>
+            <button class="close-btn" onclick="closeModal('carModal')">&times;</button>
+        </div>
+        <form id="carForm" onsubmit="saveCar(event)">
+            <input type="hidden" id="carId">
+            <div class="form-group"><label>Car Model</label><input type="text" id="carModel" placeholder="e.g. City" required></div>
+            <div class="form-group"><label>Brand</label><input type="text" id="carBrand" placeholder="e.g. Honda" required></div>
+            <div class="form-group"><label>Description</label><input type="text" id="carDescription" placeholder="Short description" required></div>
+            <div class="form-group"><label>Rate per Day (₹)</label><input type="number" id="carPrice" placeholder="e.g. 2000" min="1" required></div>
+            <div class="form-group"><label>Image URL</label><input type="url" id="carImage" placeholder="https://..." required></div>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="carStatus">
+                    <option value="Available">Available</option>
+                    <option value="Rented">Rented</option>
+                    <option value="Maintenance">Maintenance</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; margin-top:1rem;">Save Car</button>
+        </form>
+    </div>
+</div>
+
+<!-- ════════ BULK IMPORT MODAL ════════ -->
+<div class="modal" id="bulkAddModal" style="display:none; position:fixed; inset:0; z-index:500; justify-content:center; align-items:center; background:rgba(0,0,0,0.7); backdrop-filter:blur(8px);">
+    <div class="modal-content" style="width:100%; max-width:640px; padding:3rem; background:var(--card-bg); border:1px solid var(--gold);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+            <h2 style="color:var(--gold);">Bulk Import Cars</h2>
+            <button class="close-btn" onclick="closeModal('bulkAddModal')">&times;</button>
+        </div>
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:1.5rem;">Paste a JSON array of car objects. Each must have: model, brand, price_per_day, image_url, description.</p>
+        <div style="background: var(--bg); border: 1px solid var(--border); padding: 1rem; margin-bottom: 1.5rem; border-radius: 2px;">
+            <code style="color: var(--gold); font-size:0.75rem; line-height:1.8;">
+                [{ "model":"Swift", "brand":"Maruti", "price_per_day":1000, "image_url":"https://...", "description":"Compact city car", "car_status":"Available" }]
+            </code>
+        </div>
+        <textarea id="bulkJsonInput" rows="8" style="width:100%; background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); padding:1.2rem; font-family:monospace; font-size:0.85rem; outline:none; resize:vertical;" placeholder='[{"model":"...","brand":"...","price_per_day":1500,"image_url":"https://...","description":"..."}]'></textarea>
+        <button class="btn btn-primary" style="width:100%; margin-top:1.5rem;" onclick="submitBulkImport()">Import Cars</button>
+    </div>
+</div>
+
+<script src="/js/main.js"></script>
+<script>
+    let selectedIds = new Set();
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const user = checkAuth();
+        if (user && user.role !== 'admin') { window.location.href = '/'; return; }
+        updateNavbar();
+        loadOverviewStats();
+    });
+
+    /* ── Tab Switcher ── */
+    function switchAdminTab(tab, btn) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tab).classList.add('active');
+        btn.classList.add('active');
+        clearSelection();
+
+        if (tab === 'overview')   loadOverviewStats();
+        if (tab === 'cars')       loadAllCars();
+        if (tab === 'rentals')    loadAllRentals();
+        if (tab === 'customers')  loadAllCustomers();
+    }
+
+    /* ── Overview ── */
+    async function loadOverviewStats() {
+        try {
+            const [stats, customers, rentals] = await Promise.all([
+                apiCall('/api/admin/stats'),
+                apiCall('/api/admin/customers'),
+                apiCall('/api/rentals')
+            ]);
+
+            document.getElementById('statCars').textContent      = stats.total_cars;
+            document.getElementById('statBookings').textContent   = stats.total_bookings;
+            document.getElementById('statRevenue').textContent    = '₹' + parseInt(stats.revenue || 0).toLocaleString('en-IN');
+            document.getElementById('statCustomers').textContent  = customers.length;
+
+            // Recent 5 rentals
+            const recent = rentals.slice(0, 5);
+            const tbody = document.getElementById('recentRentalsBody');
+            tbody.innerHTML = '';
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:3rem;">No recent bookings.</td></tr>';
+            }
+            recent.forEach(b => {
+                let sColor = 'var(--gold)';
+                if (b.status === 'Cancelled') sColor = 'var(--danger)';
+                if (b.status === 'Completed') sColor = '#00D1FF';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>#${b.rental_id}</td>
+                        <td style="font-weight:600;">${b.customer_name}</td>
+                        <td>${b.model} <span style="color:var(--gold); font-size:0.7rem;">(${b.brand})</span></td>
+                        <td>${new Date(b.start_date).toLocaleDateString()}</td>
+                        <td style="font-weight:700;">₹${b.total_amount}</td>
+                        <td><span class="status-badge" style="border-color:${sColor}; color:${sColor};">${b.status}</span></td>
+                    </tr>
+                `;
+            });
+        } catch(err) { showToast(err.message, true); }
+    }
+
+    /* ── Cars ── */
+    async function loadAllCars() {
+        try {
+            const cars = await apiCall('/api/cars');
+            const tbody = document.getElementById('carsTable');
+            tbody.innerHTML = '';
+            if (cars.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:4rem;">No cars in fleet.</td></tr>';
+                return;
+            }
+            cars.forEach(car => {
+                const isAvail = car.car_status === 'Available';
+                const statusClass = isAvail ? 'status-available' : 'status-rented';
+                const descSafe = (car.description || '').replace(/'/g, "\\'").replace(/"/g, '\\"');
+                const imgSafe  = (car.image_url  || '').replace(/'/g, "\\'").replace(/"/g, '\\"');
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><input type="checkbox" class="car-checkbox" value="${car.car_id}" onclick="updateBulkSelection()" ${selectedIds.has(String(car.car_id)) ? 'checked' : ''}></td>
+                        <td style="font-weight:700;">#${car.car_id}</td>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:1rem;">
+                                <img src="${car.image_url}" style="width:75px; height:50px; object-fit:cover; border:1px solid var(--border);" onerror="this.style.display='none'">
+                                <div>
+                                    <div style="font-weight:700; font-family:'Playfair Display',serif;">${car.model}</div>
+                                    <div style="font-size:0.7rem; color:var(--gold); text-transform:uppercase; letter-spacing:1px;">${car.brand}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="max-width:250px; font-size:0.8rem; color:var(--text-muted);">${car.description || 'N/A'}</td>
+                        <td style="font-weight:700; font-family:'Playfair Display',serif;">₹${car.price_per_day}</td>
+                        <td><span class="status-badge ${statusClass}">${car.car_status}</span></td>
+                        <td>
+                            <button class="btn btn-outline" style="padding:0.4rem 0.9rem; font-size:0.7rem;"
+                                onclick='editCar(${car.car_id}, "${car.model}", "${car.brand}", ${car.price_per_day}, "${imgSafe}", "${car.car_status}", "${descSafe}")'>
+                                ✏ Edit
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch(err) { showToast(err.message, true); }
+    }
+
+    function toggleSelectAll() {
+        const checked = document.getElementById('selectAllCars').checked;
+        document.querySelectorAll('.car-checkbox').forEach(cb => cb.checked = checked);
+        updateBulkSelection();
+    }
+
+    function updateBulkSelection() {
+        selectedIds.clear();
+        document.querySelectorAll('.car-checkbox:checked').forEach(cb => selectedIds.add(cb.value));
+        const bar = document.getElementById('bulkActionBar');
+        document.getElementById('selectedCount').textContent = selectedIds.size;
+        selectedIds.size > 0 ? bar.classList.add('show') : bar.classList.remove('show');
+    }
+
+    function clearSelection() {
+        selectedIds.clear();
+        const sa = document.getElementById('selectAllCars');
+        if (sa) sa.checked = false;
+        document.querySelectorAll('.car-checkbox').forEach(cb => cb.checked = false);
+        document.getElementById('bulkActionBar').classList.remove('show');
+    }
+
+    async function bulkDeleteCars() {
+        if (!confirm(`Delete ${selectedIds.size} selected car(s)?`)) return;
+        try {
+            await apiCall('/api/cars/bulk', 'DELETE', { ids: Array.from(selectedIds) });
+            showToast(`Deleted ${selectedIds.size} car(s)`);
+            clearSelection();
+            loadAllCars();
+        } catch(e) { showToast(e.message, true); }
+    }
+
+    function openCarModal() {
+        document.getElementById('carForm').reset();
+        document.getElementById('carId').value = '';
+        document.getElementById('carModalTitle').textContent = 'Add New Car';
+        document.getElementById('carModal').style.display = 'flex';
+    }
+
+    function openBulkAddModal() {
+        document.getElementById('bulkJsonInput').value = '';
+        document.getElementById('bulkAddModal').style.display = 'flex';
+    }
+
+    function editCar(id, model, brand, price, image, status, desc) {
+        document.getElementById('carId').value   = id;
+        document.getElementById('carModel').value = model;
+        document.getElementById('carBrand').value = brand;
+        document.getElementById('carPrice').value = price;
+        document.getElementById('carImage').value = image;
+        document.getElementById('carStatus').value = status;
+        document.getElementById('carDescription').value = desc === 'undefined' ? '' : desc;
+        document.getElementById('carModalTitle').textContent = 'Edit Car Details';
+        document.getElementById('carModal').style.display = 'flex';
+    }
+
+    async function saveCar(e) {
+        e.preventDefault();
+        const id = document.getElementById('carId').value;
+        const body = {
+            model:       document.getElementById('carModel').value,
+            brand:       document.getElementById('carBrand').value,
+            price_per_day: parseInt(document.getElementById('carPrice').value),
+            image_url:   document.getElementById('carImage').value,
+            car_status:  document.getElementById('carStatus').value,
+            description: document.getElementById('carDescription').value
+        };
+        try {
+            if (id) await apiCall(`/api/cars/${id}`, 'PUT', body);
+            else    await apiCall('/api/cars', 'POST', body);
+            showToast(id ? 'Car updated!' : 'Car added!');
+            closeModal('carModal');
+            loadAllCars();
+        } catch(err) { showToast(err.message, true); }
+    }
+
+    async function submitBulkImport() {
+        const raw = document.getElementById('bulkJsonInput').value.trim();
+        if (!raw) { showToast('Paste JSON data first', true); return; }
+        try {
+            const data = JSON.parse(raw);
+            if (!Array.isArray(data)) throw new Error('Must be a JSON array');
+            const res = await apiCall('/api/cars/bulk', 'POST', data);
+            showToast(res.message);
+            closeModal('bulkAddModal');
+            loadAllCars();
+        } catch(e) { showToast('Invalid JSON: ' + e.message, true); }
+    }
+
+    /* ── Rentals ── */
+    async function loadAllRentals() {
+        try {
+            const rentals = await apiCall('/api/rentals');
+            const tbody = document.getElementById('rentalsTable');
+            tbody.innerHTML = '';
+            if (rentals.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:4rem;">No rentals found.</td></tr>';
+                return;
+            }
+            rentals.forEach(b => {
+                const from = new Date(b.start_date).toLocaleDateString();
+                const to   = new Date(b.end_date).toLocaleDateString();
+                let sColor = 'var(--gold)';
+                if (b.status === 'Cancelled') sColor = 'var(--danger)';
+                if (b.status === 'Completed') sColor = '#00D1FF';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight:700;">#${b.rental_id}</td>
+                        <td>
+                            <div style="font-weight:600;">${b.customer_name}</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">${b.email}</div>
+                        </td>
+                        <td>
+                            <div style="font-weight:700; font-family:'Playfair Display',serif;">${b.model}</div>
+                            <div style="font-size:0.7rem; color:var(--gold); text-transform:uppercase;">${b.brand}</div>
+                        </td>
+                        <td style="font-size:0.85rem;">${from} → ${to}</td>
+                        <td style="font-weight:700; font-family:'Playfair Display',serif;">₹${b.total_amount}</td>
+                        <td><span class="status-badge" style="border-color:${sColor}; color:${sColor};">${b.status}</span></td>
+                        <td>
+                            ${b.status === 'Confirmed'
+                                ? `<button class="btn btn-primary" style="padding:0.4rem 0.8rem; font-size:0.7rem;" onclick="returnRental(${b.rental_id})">Mark Returned</button>`
+                                : `<span style="font-size:0.7rem; color:var(--text-muted);">—</span>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch(err) { showToast(err.message, true); }
+    }
+
+    async function returnRental(id) {
+        if (!confirm('Mark this rental as returned?')) return;
+        try {
+            await apiCall(`/api/rentals/${id}/return`, 'POST');
+            showToast('Rental marked as completed.');
+            loadAllRentals();
+        } catch(e) { showToast(e.message, true); }
+    }
+
+    /* ── Customers ── */
+    async function loadAllCustomers() {
+        try {
+            const customers = await apiCall('/api/admin/customers');
+            const tbody = document.getElementById('customersTable');
+            tbody.innerHTML = '';
+            if (customers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:4rem;">No customers yet.</td></tr>';
+                return;
+            }
+            customers.forEach(c => {
+                const badge = c.is_active
+                    ? `<span class="status-badge status-available">Active</span>`
+                    : `<span class="status-badge status-rented" style="opacity:0.7;">Disabled</span>`;
+
+                const btn = c.is_active
+                    ? `<button class="btn btn-outline" style="padding:0.4rem 0.8rem; font-size:0.7rem; border-color:var(--danger); color:var(--danger);" onclick="toggleCustomer(${c.customer_id}, 0)">Disable</button>`
+                    : `<button class="btn btn-primary" style="padding:0.4rem 0.8rem; font-size:0.7rem;" onclick="toggleCustomer(${c.customer_id}, 1)">Enable</button>`;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight:700;">#${c.customer_id}</td>
+                        <td style="font-weight:600;">${c.name}</td>
+                        <td style="color:var(--text-muted); font-size:0.85rem;">${c.email}</td>
+                        <td>
+                            <div style="font-size:0.85rem; font-weight:700; color:var(--gold);">🪪 ${c.license_no}</div>
+                            <div style="font-size:0.75rem; color:var(--text-muted);">📞 ${c.phone}</div>
+                        </td>
+                        <td>${badge}</td>
+                        <td>${btn}</td>
+                    </tr>
+                `;
+            });
+        } catch(e) { showToast(e.message, true); }
+    }
+
+    async function toggleCustomer(id, isActive) {
+        if (!confirm(isActive ? 'Enable this customer?' : 'Disable this customer?')) return;
+        try {
+            await apiCall(`/api/admin/customers/${id}`, 'PUT', { is_active: isActive });
+            showToast('Customer status updated.');
+            loadAllCustomers();
+        } catch(e) { showToast(e.message, true); }
+    }
+
+    /* ── Helpers ── */
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    // Close modal on background click
+    document.querySelectorAll('.modal').forEach(m => {
+        m.addEventListener('click', e => { if (e.target === m) m.style.display = 'none'; });
+    });
+</script>
+</body>
+</html>

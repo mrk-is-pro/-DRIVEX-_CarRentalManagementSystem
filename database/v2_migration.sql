@@ -1,0 +1,2 @@
+USE car_rental;
+ALTER TABLE Customers ADD COLUMN is_active BOOLEAN DEFAULT TRUE;
